@@ -1,7 +1,5 @@
-# pontoon
-
 <p align="center">
-  <img src="./pontoon.webp" alt="pontoon" width="560">
+  <img src="./pontoon.webp" alt="pontoon" width="1200">
 </p>
 
 A terminal UI and local OpenAI-compatible endpoint in front of the AI coding
