@@ -1,9 +1,8 @@
 # pontoon
 
-```
-pontoon
-    ‿‿
-```
+<p align="center">
+  <img src="./pontoon.webp" alt="pontoon" width="560">
+</p>
 
 A terminal UI and local OpenAI-compatible endpoint in front of the AI coding
 CLIs already installed on your machine. Pontoon finds their providers and
