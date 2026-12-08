@@ -4,6 +4,7 @@ mod bubbles;
 mod charts;
 mod commands;
 mod copy;
+mod copy_menu;
 mod events;
 mod format;
 mod input;

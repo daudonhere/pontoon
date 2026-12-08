@@ -1,8 +1,49 @@
-//! `/copy` and the Ctrl+Y shortcut.
+//! `/copy`, Ctrl+Y, and the copy menu.
 
 use crate::clipboard;
 
 use super::state::{Role, State};
+
+pub const MENU: &[(&str, &str)] = &[
+    ("response", "last assistant message"),
+    ("url", "endpoint URL"),
+    ("key", "full API key"),
+    ("model", "current model"),
+];
+
+pub fn request(state: &mut State, argument: &str) {
+    if argument.trim().is_empty() {
+        open(state);
+    } else {
+        run(state, argument);
+    }
+}
+
+pub fn open(state: &mut State) {
+    state.copy_menu = Some(0);
+}
+
+pub fn close(state: &mut State) {
+    state.copy_menu = None;
+}
+
+pub fn move_selection(state: &mut State, delta: isize) {
+    if let Some(selected) = state.copy_menu {
+        let next = selected as isize + delta;
+        state.copy_menu = Some(next.clamp(0, MENU.len() as isize - 1) as usize);
+    }
+}
+
+pub fn choose(state: &mut State) {
+    let selected = state.copy_menu.take().unwrap_or(0);
+    if let Some((what, _)) = MENU.get(selected) {
+        run(state, what);
+    }
+}
+
+pub fn response(state: &mut State) {
+    run(state, "response");
+}
 
 pub fn run(state: &mut State, argument: &str) {
     let argument = argument.trim().to_lowercase();
@@ -25,10 +66,6 @@ pub fn run(state: &mut State, argument: &str) {
         Ok(method) => state.notice(format!("copied {label} via {method}")),
         Err(error) => state.error(format!("copy failed: {error}")),
     }
-}
-
-pub fn response(state: &mut State) {
-    run(state, "response");
 }
 
 fn last_response(state: &State) -> String {

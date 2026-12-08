@@ -51,7 +51,7 @@ pub async fn handle(state: &mut State, line: &str) -> bool {
         "/model" => model(state, argument),
         "/models" => list_models(state),
         "/key" => show_key(state),
-        "/copy" => copy::run(state, argument),
+        "/copy" => copy::request(state, argument),
         "/config" => show_config(state),
         "/detect" => spawn_detect(state),
         "/background" => background(state),
@@ -77,7 +77,7 @@ fn help(state: &mut State) {
          /model [id]          pick a model (no argument opens the picker)\n\
          /models              list discovered models\n\
          /key                 show the full local API key\n\
-         /copy [what]         copy response, url, key, or model\n\
+         /copy [what]         open the copy menu, or copy response/url/key/model\n\
          /config              endpoint, model, masked key\n\
          /detect              re-detect drivers and models\n\
          /background          keep the HTTP server running in the background\n\
@@ -87,7 +87,7 @@ fn help(state: &mut State) {
          /clear               clear this conversation\n\
          /quit                leave the TUI\n\
          \n\
-         keys: Enter send · Ctrl+J newline · Up/Down history · PgUp/PgDn scroll",
+         keys: Enter send · Ctrl+J newline · Ctrl+O copy menu · Ctrl+Y copy response · PgUp/PgDn scroll",
     );
 }
 

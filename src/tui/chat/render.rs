@@ -6,12 +6,10 @@ use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Paragraph, Wrap};
 
-use crate::key;
-
 use super::charts::{self, ACCENT, MAGENTA, panel};
 use super::commands;
 use super::state::State;
-use super::{bubbles, picker};
+use super::{bubbles, copy_menu, picker};
 
 const DIM: Color = Color::Rgb(110, 118, 138);
 const TEXT: Color = Color::Rgb(220, 224, 235);
@@ -23,7 +21,7 @@ pub fn draw(frame: &mut Frame, state: &State) {
     let chunks = Layout::default()
         .direction(Direction::Vertical)
         .constraints([
-            Constraint::Length(4),
+            Constraint::Length(5),
             Constraint::Min(8),
             Constraint::Length(1),
         ])
@@ -42,6 +40,9 @@ pub fn draw(frame: &mut Frame, state: &State) {
     if state.picker.is_some() {
         picker::draw(frame, state);
     }
+    if state.copy_menu.is_some() {
+        copy_menu::draw(frame, state);
+    }
 }
 
 fn draw_header(frame: &mut Frame, area: Rect, state: &State) {
@@ -54,8 +55,10 @@ fn draw_header(frame: &mut Frame, area: Rect, state: &State) {
         Line::from(vec![
             Span::styled("endpoint : ", Style::default().fg(DIM)),
             Span::styled(state.endpoint.clone(), Style::default().fg(TEXT)),
-            Span::styled("    key : ", Style::default().fg(DIM)),
-            Span::styled(key::mask(&state.key), Style::default().fg(YELLOW)),
+        ]),
+        Line::from(vec![
+            Span::styled("key : ", Style::default().fg(DIM)),
+            Span::styled(state.key.clone(), Style::default().fg(YELLOW)),
         ]),
         Line::from(vec![
             Span::styled("total models : ", Style::default().fg(DIM)),
@@ -218,8 +221,7 @@ fn palette_entries(state: &State) -> Vec<(&'static str, &'static str)> {
 }
 
 fn short_model(model: &str) -> String {
-    let text = model.strip_prefix("pontoon/").unwrap_or(model);
-    truncate(text, 46)
+    model.strip_prefix("pontoon/").unwrap_or(model).to_string()
 }
 
 fn truncate(text: &str, max: usize) -> String {

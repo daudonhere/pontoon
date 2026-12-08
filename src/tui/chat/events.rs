@@ -13,6 +13,10 @@ pub enum Action {
 }
 
 pub fn handle_key(state: &mut State, key: KeyEvent) -> Action {
+    if state.copy_menu.is_some() {
+        handle_copy_menu(state, key);
+        return Action::None;
+    }
     if state.picker.is_some() {
         handle_picker(state, key);
         return Action::None;
@@ -34,6 +38,10 @@ pub fn handle_key(state: &mut State, key: KeyEvent) -> Action {
         }
         KeyCode::Char('y') if ctrl => {
             copy::response(state);
+            Action::None
+        }
+        KeyCode::Char('o') if ctrl => {
+            copy::open(state);
             Action::None
         }
         KeyCode::Char('a') if ctrl => {
@@ -129,6 +137,16 @@ pub fn handle_paste(state: &mut State, text: &str) {
         return;
     }
     state.insert_text(text);
+}
+
+fn handle_copy_menu(state: &mut State, key: KeyEvent) {
+    match key.code {
+        KeyCode::Esc => copy::close(state),
+        KeyCode::Enter => copy::choose(state),
+        KeyCode::Up => copy::move_selection(state, -1),
+        KeyCode::Down => copy::move_selection(state, 1),
+        _ => {}
+    }
 }
 
 fn handle_picker(state: &mut State, key: KeyEvent) {
