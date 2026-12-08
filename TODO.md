@@ -351,4 +351,5 @@ Untuk setiap tool di katalog, catat:
 - [x] README, LICENSE (Apache-2.0), .gitignore, `scripts/check-size.sh`
 - [ ] Verifikasi langsung Claude/Codex/Gemini/Qwen di mesin yang punya CLI-nya
 - [ ] Tambah fixture test parser untuk output asli tiap CLI
-- [ ] Milestone repo: `git init` → merge history remote → push `main` ke `git@github.com:daudonhere/pontoon.git`
+- [x] Milestone repo: `git init` (sha256) → merge history remote → push `main` ke `git@github.com:daudonhere/pontoon.git`
+- [x] Daemon baru berjalan di `http://127.0.0.1:8790/v1`; daemon Bun lama dihentikan
