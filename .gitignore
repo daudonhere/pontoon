@@ -1,0 +1,9 @@
+/target
+node_modules/
+.ruff_cache/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+*.swp

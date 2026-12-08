@@ -1,0 +1,287 @@
+# Pontoon tool catalog.
+#
+# Each entry describes how to find a CLI, how to discover its models, and how
+# to call it. Adding a tool should not require code changes: add a block here.
+#
+# capability:
+#   drive        - can be used as a backend
+#   manual       - detected, but invocation is not verified yet
+#   detect-only  - detected, but not a backend (IDE extension, GUI, ...)
+#
+# driver:
+#   command      - spawn the binary with templated arguments
+#   opencode     - talk to the local OpenCode HTTP server
+
+[[tool]]
+id = "oc"
+name = "OpenCode"
+driver = "opencode"
+binaries = ["opencode"]
+config_paths = [
+  "~/.config/opencode/opencode.json",
+  "~/.local/share/opencode/auth.json",
+  "~/.local/state/opencode/service.json",
+]
+env_keys = ["OPENCODE_URL", "OPENCODE_PASSWORD"]
+capability = "drive"
+provider = "opencode"
+notes = "Talks to the local OpenCode server started by `opencode serve`."
+
+[tool.models]
+strategy = "driver"
+
+[[tool]]
+id = "kilo"
+name = "Kilo Code"
+driver = "command"
+binaries = ["kilocode", "kilo"]
+config_paths = ["~/.local/share/kilo/auth.json", "~/.config/kilo"]
+env_keys = ["KILO_API_KEY", "KILOCODE_API_KEY"]
+capability = "drive"
+provider = "kilo"
+notes = "Free models only by default; override with PONTOON_KILO_FREE_ONLY=0."
+
+[tool.models]
+strategy = "command"
+args = ["models", "--verbose"]
+fallback_args = ["models"]
+parser = "kilo_models"
+free_only = true
+
+[tool.chat]
+args = ["run", "--format", "json", "-m", "{model}", "{prompt}"]
+parser = "kilo_jsonl"
+
+[[tool]]
+id = "claude"
+name = "Claude Code"
+driver = "command"
+binaries = ["claude"]
+config_paths = ["~/.claude/settings.json", "~/.claude.json"]
+env_keys = ["ANTHROPIC_API_KEY"]
+capability = "drive"
+provider = "anthropic"
+
+[tool.models]
+strategy = "static"
+list = ["sonnet", "opus", "haiku"]
+provider = "anthropic"
+
+[tool.chat]
+args = [
+  "-p", "{prompt}",
+  "--output-format", "stream-json",
+  "--verbose",
+  "--include-partial-messages",
+  "--model", "{model}",
+  "--permission-mode", "plan",
+  "--max-turns", "1",
+]
+parser = "claude_stream"
+
+[[tool]]
+id = "codex"
+name = "Codex CLI"
+driver = "command"
+binaries = ["codex"]
+config_paths = ["~/.codex/config.toml", "~/.codex/auth.json"]
+env_keys = ["OPENAI_API_KEY"]
+capability = "drive"
+provider = "openai"
+
+[tool.models]
+strategy = "static"
+list = ["gpt-5-codex", "gpt-5", "o4-mini"]
+provider = "openai"
+
+[tool.chat]
+args = [
+  "exec",
+  "--json",
+  "-m", "{model}",
+  "--sandbox", "read-only",
+  "--skip-git-repo-check",
+  "--ephemeral",
+  "{prompt}",
+]
+parser = "codex_jsonl"
+
+[[tool]]
+id = "gemini"
+name = "Gemini CLI"
+driver = "command"
+binaries = ["gemini"]
+config_paths = ["~/.gemini/settings.json", "~/.gemini/oauth_creds.json"]
+env_keys = ["GEMINI_API_KEY", "GOOGLE_API_KEY"]
+capability = "drive"
+provider = "google"
+
+[tool.models]
+strategy = "static"
+list = ["gemini-2.5-pro", "gemini-2.5-flash"]
+provider = "google"
+
+[tool.chat]
+args = [
+  "-p", "{prompt}",
+  "--output-format", "stream-json",
+  "-m", "{model}",
+  "--approval-mode", "plan",
+]
+parser = "gemini_stream"
+
+[[tool]]
+id = "qwen"
+name = "Qwen Code"
+driver = "command"
+binaries = ["qwen"]
+config_paths = ["~/.qwen/settings.json", "~/.qwen/oauth_creds.json"]
+env_keys = ["DASHSCOPE_API_KEY", "OPENAI_API_KEY"]
+capability = "drive"
+provider = "qwen"
+
+[tool.models]
+strategy = "static"
+list = ["qwen3-coder-plus", "qwen3-coder-flash"]
+provider = "qwen"
+
+[tool.chat]
+args = [
+  "-p", "{prompt}",
+  "--output-format", "stream-json",
+  "-m", "{model}",
+  "--approval-mode", "plan",
+]
+parser = "gemini_stream"
+
+[[tool]]
+id = "crush"
+name = "Crush"
+driver = "command"
+binaries = ["crush"]
+config_paths = ["~/.config/crush/crush.json"]
+env_keys = ["ANTHROPIC_API_KEY", "OPENAI_API_KEY"]
+capability = "manual"
+provider = "crush"
+notes = "Headless invocation is not verified yet; detection works today."
+
+[[tool]]
+id = "aider"
+name = "Aider"
+driver = "command"
+binaries = ["aider"]
+config_paths = ["~/.aider.conf.yml", "~/.aider.model.settings.yml"]
+env_keys = ["ANTHROPIC_API_KEY", "OPENAI_API_KEY"]
+capability = "manual"
+provider = "aider"
+notes = "Aider edits files; enabling it needs a verified read-only invocation."
+
+[[tool]]
+id = "factory"
+name = "Factory Droid"
+driver = "command"
+binaries = ["droid"]
+config_paths = ["~/.factory", "~/.config/factory"]
+env_keys = ["FACTORY_API_KEY"]
+capability = "manual"
+provider = "factory"
+
+[[tool]]
+id = "amp"
+name = "Amp CLI"
+driver = "command"
+binaries = ["amp"]
+config_paths = ["~/.config/amp", "~/.amp"]
+env_keys = ["AMP_API_KEY"]
+capability = "manual"
+provider = "amp"
+
+[[tool]]
+id = "pi"
+name = "Pi"
+driver = "command"
+binaries = ["pi"]
+config_paths = ["~/.pi", "~/.config/pi"]
+env_keys = ["PI_API_KEY"]
+capability = "manual"
+provider = "pi"
+
+[[tool]]
+id = "omp"
+name = "Oh My Pi"
+driver = "command"
+binaries = ["omp"]
+config_paths = ["~/.omp", "~/.config/omp"]
+env_keys = ["OMP_API_KEY"]
+capability = "manual"
+provider = "omp"
+
+[[tool]]
+id = "openclaw"
+name = "OpenClaw"
+driver = "command"
+binaries = ["openclaw", "claw"]
+config_paths = ["~/.openclaw"]
+env_keys = ["OPENCLAW_API_KEY"]
+capability = "manual"
+provider = "openclaw"
+
+[[tool]]
+id = "jcode"
+name = "jcode"
+driver = "command"
+binaries = ["jcode"]
+config_paths = ["~/.jcode", "~/.config/jcode"]
+env_keys = ["JCODE_API_KEY"]
+capability = "manual"
+provider = "jcode"
+
+[[tool]]
+id = "devin"
+name = "Devin CLI"
+driver = "command"
+binaries = ["devin"]
+config_paths = ["~/.devin", "~/.config/devin"]
+env_keys = ["DEVIN_API_KEY"]
+capability = "manual"
+provider = "devin"
+
+[[tool]]
+id = "grok"
+name = "Grok Build"
+driver = "command"
+binaries = ["grok"]
+config_paths = ["~/.grok", "~/.config/grok"]
+env_keys = ["XAI_API_KEY", "GROK_API_KEY"]
+capability = "manual"
+provider = "xai"
+
+[[tool]]
+id = "forge"
+name = "ForgeCode"
+driver = "command"
+binaries = ["forge", "forgecode"]
+config_paths = ["~/.forge", "~/.config/forge"]
+env_keys = ["FORGE_API_KEY"]
+capability = "manual"
+provider = "forge"
+
+[[tool]]
+id = "copilot"
+name = "Copilot CLI"
+driver = "command"
+binaries = ["copilot"]
+config_paths = ["~/.copilot", "~/.config/github-copilot"]
+env_keys = ["GITHUB_TOKEN", "GH_TOKEN"]
+capability = "manual"
+provider = "github"
+
+[[tool]]
+id = "cursor"
+name = "Cursor Agent"
+driver = "command"
+binaries = ["cursor-agent", "cursor"]
+config_paths = ["~/.cursor", "~/.config/cursor"]
+env_keys = ["CURSOR_API_KEY"]
+capability = "manual"
+provider = "cursor"

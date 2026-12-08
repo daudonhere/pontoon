@@ -1,0 +1,47 @@
+[package]
+name = "pontoon"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+description = "One OpenAI-compatible endpoint in front of the AI coding CLIs installed on your machine"
+license = "Apache-2.0"
+repository = "https://github.com/daudonhere/pontoon"
+homepage = "https://github.com/daudonhere/pontoon"
+readme = "README.md"
+keywords = ["ai", "cli", "openai", "bridge", "llm"]
+categories = ["command-line-utilities", "development-tools"]
+
+[[bin]]
+name = "pontoon"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1.0.105"
+async-trait = "0.1.92"
+axum = { version = "0.8.9", features = ["macros"] }
+base64 = "0.23.1"
+clap = { version = "4.6.10", features = ["derive"] }
+crossterm = "0.29.0"
+dirs = "7.0.0"
+futures-util = "0.3.34"
+libc = "0.2.191"
+rand = "0.10.4"
+ratatui = "0.30.2"
+reqwest = { version = "0.13.5", features = ["json", "stream", "rustls"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.157"
+thiserror = "2.0.21"
+tokio = { version = "1.54.1", features = ["full"] }
+toml = "1.2.3"
+tower-http = { version = "0.7.1", features = ["cors"] }
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
+uuid = { version = "1.29.3", features = ["v4"] }
+which = "8.0.7"
+
+[dev-dependencies]
+tempfile = "3.27.0"
+
+[profile.release]
+lto = "thin"
+strip = true
