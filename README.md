@@ -136,6 +136,12 @@ The resolver also accepts `oc/big-pickle` without the prefix, and the old
 `oc:` / `kilo:` spellings. Models from tools that are installed but not logged
 in are still listed, with `needs_login` as their status.
 
+Discovery lists what a tool advertises, not a health check. A listed model can
+still reject a request because of quota, rate limits, or a provider outage.
+Failed models are marked `error` after the request, and a model that produces no
+output for `first_token_timeout_secs` (default 120) is stopped with a clear
+error instead of waiting for the full request timeout.
+
 ## Use it from any OpenAI client
 
 ```sh
@@ -240,6 +246,7 @@ host = "127.0.0.1"
 port = 8790
 models_ttl_secs = 60
 request_timeout_secs = 300
+first_token_timeout_secs = 120
 include_paid = false
 
 [opencode]
@@ -253,7 +260,8 @@ timeout_secs = 300
 
 Environment overrides use the `PONTOON_` prefix: `PONTOON_HOST`,
 `PONTOON_PORT`, `PONTOON_API_KEY`, `PONTOON_INCLUDE_PAID`,
-`PONTOON_OPENCODE_URL`, `PONTOON_OPENCODE_PASSWORD`, and so on.
+`PONTOON_FIRST_TOKEN_TIMEOUT_SECS`, `PONTOON_OPENCODE_URL`,
+`PONTOON_OPENCODE_PASSWORD`, and so on.
 
 Kilo models are limited to those Kilo marks free unless `include_paid = true`
 (or `PONTOON_INCLUDE_PAID=1`).

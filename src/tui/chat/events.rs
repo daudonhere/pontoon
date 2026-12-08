@@ -111,6 +111,7 @@ pub fn handle_key(state: &mut State, key: KeyEvent) -> Action {
         KeyCode::Esc => {
             if state.streaming {
                 state.streaming = false;
+                state.stream_started = None;
                 state.chat_rx = None;
                 state.notice("stopped displaying the reply; the daemon may still be finishing");
             } else {

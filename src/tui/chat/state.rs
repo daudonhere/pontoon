@@ -1,5 +1,7 @@
 //! State for the interactive chat TUI.
 
+use std::time::Instant;
+
 use tokio::sync::mpsc;
 
 use crate::client::{ChatEvent, Client, MetricsView, ModelSummary, UsageSummary};
@@ -53,6 +55,7 @@ pub struct State {
     pub picker: Option<Picker>,
     pub copy_menu: Option<usize>,
     pub streaming: bool,
+    pub stream_started: Option<Instant>,
     pub chat_rx: Option<mpsc::UnboundedReceiver<ChatEvent>>,
     pub events_tx: mpsc::UnboundedSender<AppEvent>,
     pub events_rx: mpsc::UnboundedReceiver<AppEvent>,
@@ -93,6 +96,7 @@ impl State {
             picker: None,
             copy_menu: None,
             streaming: false,
+            stream_started: None,
             chat_rx: None,
             events_tx,
             events_rx,
@@ -145,6 +149,7 @@ impl State {
         let history = self.request_messages();
         self.push(Role::Assistant, "");
         self.streaming = true;
+        self.stream_started = Some(Instant::now());
         self.usage = None;
         self.scroll_back = 0;
 
@@ -191,6 +196,7 @@ impl State {
 
     pub fn finish_stream(&mut self, usage: Option<UsageSummary>) {
         self.streaming = false;
+        self.stream_started = None;
         self.chat_rx = None;
         self.usage = usage;
         if let Some(last) = self.messages.last()

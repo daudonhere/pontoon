@@ -190,6 +190,7 @@ fn drain_chat(state: &mut State) {
             }
             Ok(ChatEvent::Error(error)) => {
                 state.streaming = false;
+                state.stream_started = None;
                 state.usage = None;
                 let empty = state
                     .messages

@@ -164,9 +164,13 @@ fn draw_footer(frame: &mut Frame, area: Rect, state: &State) {
             Span::styled(notice.clone(), Style::default().fg(YELLOW)),
         ])
     } else if state.streaming {
+        let elapsed = state
+            .stream_started
+            .map(|started| started.elapsed().as_secs())
+            .unwrap_or(0);
         Line::from(vec![
             Span::styled("● ", Style::default().fg(YELLOW)),
-            Span::styled("streaming", Style::default().fg(YELLOW)),
+            Span::styled(format!("streaming {elapsed}s"), Style::default().fg(YELLOW)),
             Span::styled(
                 "    esc stop displaying · ctrl+c quit",
                 Style::default().fg(DIM),

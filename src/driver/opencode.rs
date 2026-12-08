@@ -248,6 +248,15 @@ impl OpencodeDriver {
                     "OpenCode request timed out",
                 ));
             }
+            if last_text.is_empty() && started.elapsed() > self.settings.first_token_timeout {
+                return Err(BridgeError::timeout(
+                    "model_stalled",
+                    format!(
+                        "OpenCode model produced no text for {}s; it may be unavailable",
+                        self.settings.first_token_timeout.as_secs()
+                    ),
+                ));
+            }
             let body = self
                 .request(
                     Method::GET,

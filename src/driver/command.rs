@@ -27,6 +27,7 @@ pub struct CommandDriver {
     pub(super) bin: PathBuf,
     pub(super) tool: ToolDef,
     pub(super) timeout: Duration,
+    pub(super) idle_timeout: Duration,
     pub(super) workdir: PathBuf,
     pub(super) env: HashMap<String, String>,
     pub(super) include_paid: bool,
@@ -50,6 +51,7 @@ impl CommandDriver {
                 .and_then(|entry| entry.timeout_secs)
                 .unwrap_or_else(|| runtime.def.timeout_secs()),
         );
+        let idle_timeout = config.first_token_timeout;
         let env = settings.map(|entry| entry.env.clone()).unwrap_or_default();
         Some(Self {
             id: runtime.def.id.clone(),
@@ -57,6 +59,7 @@ impl CommandDriver {
             bin,
             tool: runtime.def.clone(),
             timeout,
+            idle_timeout,
             workdir,
             env,
             include_paid: config.include_paid,
@@ -232,9 +235,18 @@ impl Driver for CommandDriver {
 
         let mut accumulator = ChatAccumulator::new(spec.parser);
         let mut lines = BufReader::new(stdout).lines();
-        let mut emit = |text: &str| request.emit(text);
+        let got_text = Arc::new(AtomicBool::new(false));
+        let got_text_emit = got_text.clone();
+        let mut emit = move |text: &str| {
+            if !text.is_empty() {
+                got_text_emit.store(true, Ordering::Relaxed);
+            }
+            request.emit(text);
+        };
         let deadline = tokio::time::sleep(self.timeout);
         tokio::pin!(deadline);
+        let idle = tokio::time::sleep(self.idle_timeout);
+        tokio::pin!(idle);
 
         loop {
             tokio::select! {
@@ -261,9 +273,27 @@ impl Driver for CommandDriver {
                         ),
                     ));
                 }
+                _ = &mut idle => {
+                    guard.disarm();
+                    kill_tree(&mut child).await;
+                    return Err(BridgeError::timeout(
+                        "model_stalled",
+                        format!(
+                            "{} produced no output for {}s; the model may be unavailable",
+                            self.name,
+                            self.idle_timeout.as_secs()
+                        ),
+                    ));
+                }
                 line = lines.next_line() => {
                     match line {
-                        Ok(Some(line)) => accumulator.push_line(&line, &mut emit),
+                        Ok(Some(line)) => {
+                            accumulator.push_line(&line, &mut emit);
+                            if got_text.load(Ordering::Relaxed) {
+                                idle.as_mut()
+                                    .reset(tokio::time::Instant::now() + self.idle_timeout);
+                            }
+                        }
                         Ok(None) => break,
                         Err(error) => {
                             guard.disarm();

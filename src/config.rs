@@ -16,6 +16,7 @@ pub struct OpencodeConfig {
     pub password: Option<String>,
     pub deny_tools: bool,
     pub timeout: Duration,
+    pub first_token_timeout: Duration,
     pub exclude_providers: Vec<String>,
     pub free_only_providers: Vec<String>,
 }
@@ -36,6 +37,7 @@ pub struct Config {
     pub port: u16,
     pub models_ttl: Duration,
     pub request_timeout: Duration,
+    pub first_token_timeout: Duration,
     pub workdir: PathBuf,
     pub include_paid: bool,
     pub opencode: OpencodeConfig,
@@ -49,6 +51,7 @@ struct FileConfig {
     port: Option<u16>,
     models_ttl_secs: Option<u64>,
     request_timeout_secs: Option<u64>,
+    first_token_timeout_secs: Option<u64>,
     workdir: Option<String>,
     include_paid: Option<bool>,
     opencode: FileOpencode,
@@ -89,6 +92,12 @@ impl Config {
             .map(|value| paths::expand(&value))
             .unwrap_or_else(|| paths::state_dir().with_file_name("opencode/service.json"));
 
+        let first_token_timeout = Duration::from_secs(
+            env_parse("PONTOON_FIRST_TOKEN_TIMEOUT_SECS")
+                .or(file.first_token_timeout_secs)
+                .unwrap_or(120),
+        );
+
         Ok(Self {
             host: env_string("PONTOON_HOST")
                 .or(file.host)
@@ -104,6 +113,7 @@ impl Config {
                     .or(file.request_timeout_secs)
                     .unwrap_or(300),
             ),
+            first_token_timeout,
             workdir: env_string("PONTOON_WORKDIR")
                 .or(file.workdir)
                 .map(|value| paths::expand(&value))
@@ -127,6 +137,7 @@ impl Config {
                         .or(file.opencode.timeout_secs)
                         .unwrap_or(300),
                 ),
+                first_token_timeout,
                 exclude_providers: env_list("PONTOON_OPENCODE_EXCLUDE_PROVIDERS")
                     .or(file.opencode.exclude_providers)
                     .unwrap_or_else(|| vec!["ollama".to_string()]),

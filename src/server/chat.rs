@@ -99,6 +99,9 @@ pub async fn completions(
                 false,
                 0,
             );
+            if error.status != 499 {
+                core.registry.mark_failed(&resolved.public_id).await;
+            }
             Err(error)
         }
     }
@@ -187,6 +190,7 @@ fn stream_response(
                 chat.usage.map(|usage| usage.total_tokens).unwrap_or(0),
             ),
             Err(error) => {
+                let failed = error.status != 499;
                 let body = json!({
                     "error": {
                         "message": error.message,
@@ -199,6 +203,9 @@ fn stream_response(
                 state
                     .metrics
                     .finish(started, &public_id, &driver_id, error.status, true, 0);
+                if failed {
+                    state.core().await.registry.mark_failed(&public_id).await;
+                }
                 return;
             }
         };

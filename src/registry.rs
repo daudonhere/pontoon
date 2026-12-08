@@ -23,6 +23,7 @@ pub struct Registry {
     ttl: Duration,
     cache: RwLock<Option<Cache>>,
     ready: RwLock<HashSet<String>>,
+    failed: RwLock<HashSet<String>>,
     last_forced: Mutex<Instant>,
 }
 
@@ -38,6 +39,7 @@ impl Registry {
             ttl,
             cache: RwLock::new(None),
             ready: RwLock::new(HashSet::new()),
+            failed: RwLock::new(HashSet::new()),
             last_forced: Mutex::new(Instant::now() - Duration::from_secs(60)),
         }
     }
@@ -85,6 +87,12 @@ impl Registry {
 
     pub async fn mark_ready(&self, public_id: &str) {
         self.ready.write().await.insert(public_id.to_string());
+        self.failed.write().await.remove(public_id);
+    }
+
+    pub async fn mark_failed(&self, public_id: &str) {
+        self.failed.write().await.insert(public_id.to_string());
+        self.ready.write().await.remove(public_id);
     }
 
     pub async fn invalidate(&self) {
@@ -110,11 +118,12 @@ impl Registry {
 
     async fn with_ready(&self, mut models: Vec<PublicModel>) -> Vec<PublicModel> {
         let ready = self.ready.read().await;
-        if !ready.is_empty() {
-            for model in &mut models {
-                if ready.contains(&model.id) {
-                    model.status = ModelStatus::Ready;
-                }
+        let failed = self.failed.read().await;
+        for model in &mut models {
+            if ready.contains(&model.id) {
+                model.status = ModelStatus::Ready;
+            } else if failed.contains(&model.id) {
+                model.status = ModelStatus::Error;
             }
         }
         models
@@ -123,6 +132,9 @@ impl Registry {
     async fn status_of(&self, model: &PublicModel) -> ModelStatus {
         if self.ready.read().await.contains(&model.id) {
             return ModelStatus::Ready;
+        }
+        if self.failed.read().await.contains(&model.id) {
+            return ModelStatus::Error;
         }
         model.status
     }
