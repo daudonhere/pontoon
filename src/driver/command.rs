@@ -3,31 +3,33 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::process::Stdio;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use async_trait::async_trait;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
 use tokio::process::Command;
 
-use super::process::{apply_free_filter, configure_process, finish_stderr, kill_tree, suffix};
+use super::process::{ProcessGuard, configure_process, finish_stderr, kill_tree, suffix};
 use super::{ChatRequest, ChatResult, Driver};
 use crate::catalog::{Capability, ChatSpec, ModelSpec, ToolDef};
 use crate::config::Config;
 use crate::detect::ToolRuntime;
 use crate::error::{BridgeError, BridgeResult};
 use crate::model::{Target, UpstreamModel};
-use crate::parse::{ChatAccumulator, models};
+use crate::parse::ChatAccumulator;
 use crate::paths;
 
 pub struct CommandDriver {
-    id: String,
-    name: String,
-    bin: PathBuf,
-    tool: ToolDef,
-    timeout: Duration,
-    workdir: PathBuf,
-    env: HashMap<String, String>,
-    include_paid: bool,
+    pub(super) id: String,
+    pub(super) name: String,
+    pub(super) bin: PathBuf,
+    pub(super) tool: ToolDef,
+    pub(super) timeout: Duration,
+    pub(super) workdir: PathBuf,
+    pub(super) env: HashMap<String, String>,
+    pub(super) include_paid: bool,
 }
 
 impl CommandDriver {
@@ -68,64 +70,6 @@ impl CommandDriver {
                 format!("{} has no verified invocation yet", self.name),
             )
         })
-    }
-
-    async fn discovery_output(&self, args: &[String]) -> BridgeResult<(bool, String, String)> {
-        std::fs::create_dir_all(&self.workdir).ok();
-        let mut command = Command::new(&self.bin);
-        command
-            .args(args)
-            .current_dir(&self.workdir)
-            .envs(&self.env)
-            .stdin(Stdio::null())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .kill_on_drop(true);
-        configure_process(&mut command);
-        let output = tokio::time::timeout(Duration::from_secs(30), command.output())
-            .await
-            .map_err(|_| {
-                BridgeError::timeout(
-                    "model_list_timeout",
-                    format!("{} did not list models within 30s", self.name),
-                )
-            })?
-            .map_err(|error| {
-                BridgeError::upstream(
-                    "tool_spawn_failed",
-                    format!("could not run {}: {error}", self.bin.display()),
-                )
-            })?;
-        Ok((
-            output.status.success(),
-            String::from_utf8_lossy(&output.stdout).into_owned(),
-            String::from_utf8_lossy(&output.stderr).into_owned(),
-        ))
-    }
-
-    async fn discover_models(
-        &self,
-        args: &[String],
-        parser: crate::parse::ModelParser,
-        provider: Option<&str>,
-        free_only: bool,
-    ) -> BridgeResult<Vec<UpstreamModel>> {
-        let (ok, stdout, stderr) = self.discovery_output(args).await?;
-        if !ok {
-            return Err(BridgeError::upstream(
-                "model_list_failed",
-                format!(
-                    "{} exited with an error while listing models: {}",
-                    self.name,
-                    stderr.trim().chars().take(300).collect::<String>()
-                ),
-            ));
-        }
-        let mut found = models(parser, &stdout, provider.or(self.tool.provider.as_deref()))?;
-        if free_only && !self.include_paid {
-            apply_free_filter(&mut found);
-        }
-        Ok(found)
     }
 }
 
@@ -257,6 +201,8 @@ impl Driver for CommandDriver {
                 format!("could not run {}: {error}", self.bin.display()),
             )
         })?;
+        let mut guard = ProcessGuard::new(&child);
+        let cancel = request.cancel.clone();
 
         if stdin_prompt && let Some(mut stdin) = child.stdin.take() {
             let prompt = request.prompt.clone();
@@ -292,7 +238,17 @@ impl Driver for CommandDriver {
 
         loop {
             tokio::select! {
+                _ = wait_cancelled(cancel.clone()) => {
+                    guard.disarm();
+                    kill_tree(&mut child).await;
+                    return Err(BridgeError::new(
+                        499,
+                        "client_closed",
+                        format!("{} request cancelled by the client", self.name),
+                    ));
+                }
                 _ = &mut deadline => {
+                    guard.disarm();
                     kill_tree(&mut child).await;
                     let stderr = finish_stderr(stderr_task).await;
                     return Err(BridgeError::timeout(
@@ -310,6 +266,7 @@ impl Driver for CommandDriver {
                         Ok(Some(line)) => accumulator.push_line(&line, &mut emit),
                         Ok(None) => break,
                         Err(error) => {
+                            guard.disarm();
                             kill_tree(&mut child).await;
                             return Err(BridgeError::upstream(
                                 "tool_output_error",
@@ -327,6 +284,7 @@ impl Driver for CommandDriver {
                 format!("could not wait for {}: {error}", self.name),
             )
         })?;
+        guard.disarm();
         let stderr = finish_stderr(stderr_task).await;
         if !status.success() {
             return Err(BridgeError::upstream(
@@ -335,5 +293,14 @@ impl Driver for CommandDriver {
             ));
         }
         accumulator.finish(&mut emit)
+    }
+}
+
+async fn wait_cancelled(flag: Arc<AtomicBool>) {
+    loop {
+        if flag.load(Ordering::Relaxed) {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
     }
 }

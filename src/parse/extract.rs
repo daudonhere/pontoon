@@ -29,7 +29,10 @@ pub(super) fn find_text(value: &Value) -> Option<String> {
 }
 
 pub(super) fn usage_from(value: &Value) -> Option<Usage> {
-    let usage = value.get("usage").unwrap_or(value);
+    let usage = value
+        .get("usage")
+        .or_else(|| value.get("tokens"))
+        .unwrap_or(value);
     let prompt = number(usage, &["input_tokens", "prompt_tokens", "input"]);
     let completion = number(usage, &["output_tokens", "completion_tokens", "output"]);
     if prompt.is_none() && completion.is_none() {

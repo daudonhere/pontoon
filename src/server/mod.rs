@@ -19,9 +19,11 @@ pub async fn serve(state: Arc<AppState>, host: &str, port: u16) -> anyhow::Resul
     let listener = tokio::net::TcpListener::bind(&address).await?;
     let router = router(state);
     tracing::info!("listening on http://{address}/v1");
-    axum::serve(listener, router)
+    let result = axum::serve(listener, router)
         .with_graceful_shutdown(shutdown())
-        .await?;
+        .await;
+    crate::driver::process::kill_all_active();
+    result?;
     Ok(())
 }
 
@@ -62,4 +64,5 @@ async fn shutdown() {
         _ = ctrl_c => {},
         _ = terminate => {},
     }
+    crate::driver::process::kill_all_active();
 }

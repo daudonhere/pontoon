@@ -90,7 +90,7 @@ Keys: `Enter` send, `Ctrl+J` newline, `Up`/`Down` history, `PgUp`/`PgDn` scroll,
 | `/models`     | List the discovered models                            |
 | `/key`        | Show the full local API key                           |
 | `/config`     | Endpoint, current model, daemon state, masked key     |
-| `/detect`     | Re-scan models from the daemon                        |
+| `/detect`     | Re-detect drivers and models                          |
 | `/background` | Keep the HTTP server running in the background        |
 | `/start`      | Start the background daemon                           |
 | `/stop`       | Stop the background daemon                            |
@@ -208,7 +208,7 @@ The TUI is the default, but every operation is also scriptable:
 | POST   | `/v1/chat/completions` | Streaming and non-streaming            |
 | GET    | `/health`              | Unauthenticated health check           |
 | GET    | `/api/status`          | Snapshot used by the TUI               |
-| POST   | `/api/detect`          | Re-scan models                         |
+| POST   | `/api/detect`          | Re-detect drivers and models           |
 | POST   | `/api/key/rotate`      | Rotate the key                         |
 
 Authentication accepts `Authorization: Bearer <key>` and `x-api-key: <key>`.

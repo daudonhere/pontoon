@@ -2,6 +2,7 @@
 
 use std::convert::Infallible;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
 
 use axum::Json;
@@ -40,30 +41,22 @@ pub async fn completions(
         ));
     }
 
-    let resolved = state
-        .core
-        .registry
-        .resolve(&request.model)
-        .await
-        .ok_or_else(|| {
-            BridgeError::not_found(
-                "model_not_found",
-                format!(
-                    "No model matches \"{}\". Run `pontoon list` to see available ids.",
-                    request.model
-                ),
-            )
-        })?;
-    let driver = state
-        .core
-        .registry
-        .driver(&resolved.driver)
-        .ok_or_else(|| {
-            BridgeError::unavailable(
-                "driver_unavailable",
-                format!("The {} driver is not available", resolved.driver),
-            )
-        })?;
+    let core = state.core().await;
+    let resolved = core.registry.resolve(&request.model).await.ok_or_else(|| {
+        BridgeError::not_found(
+            "model_not_found",
+            format!(
+                "No model matches \"{}\". Run `pontoon list` to see available ids.",
+                request.model
+            ),
+        )
+    })?;
+    let driver = core.registry.driver(&resolved.driver).ok_or_else(|| {
+        BridgeError::unavailable(
+            "driver_unavailable",
+            format!("The {} driver is not available", resolved.driver),
+        )
+    })?;
 
     let id = new_completion_id();
     let created = now_unix();
@@ -80,6 +73,7 @@ pub async fn completions(
             target: resolved.target.clone(),
             prompt,
             delta: None,
+            cancel: Arc::new(AtomicBool::new(false)),
         })
         .await
     {
@@ -87,7 +81,7 @@ pub async fn completions(
             state
                 .metrics
                 .finish(started, &resolved.public_id, &resolved.driver, 200, false);
-            state.core.registry.mark_ready(&resolved.public_id).await;
+            core.registry.mark_ready(&resolved.public_id).await;
             Ok(Json(completion_body(&resolved, &id, created, result)).into_response())
         }
         Err(error) => {
@@ -118,32 +112,53 @@ fn stream_response(
         let public_id = resolved.public_id.clone();
         let driver_id = resolved.driver.clone();
         let model = resolved.public_id.clone();
+        let cancel = Arc::new(AtomicBool::new(false));
 
-        let _ = sender.send(Ok(text_chunk(
+        let first = text_chunk(
             &id,
             created,
             &model,
             json!({ "role": "assistant" }),
             None,
             None,
-        )));
+        );
+        if sender.send(Ok(first)).is_err() {
+            cancel.store(true, Ordering::Relaxed);
+            state
+                .metrics
+                .finish(started, &public_id, &driver_id, 499, true);
+            return;
+        }
 
         let (delta_tx, mut delta_rx) = mpsc::unbounded_channel::<String>();
         let forward_sender = sender.clone();
         let forward_id = id.clone();
         let forward_model = model.clone();
+        let forward_cancel = cancel.clone();
         let forward = tokio::spawn(async move {
-            while let Some(text) = delta_rx.recv().await {
-                let chunk = text_chunk(
-                    &forward_id,
-                    created,
-                    &forward_model,
-                    json!({ "content": text }),
-                    None,
-                    None,
-                );
-                if forward_sender.send(Ok(chunk)).is_err() {
-                    break;
+            let closed = forward_sender.closed();
+            tokio::pin!(closed);
+            loop {
+                tokio::select! {
+                    _ = &mut closed => {
+                        forward_cancel.store(true, Ordering::Relaxed);
+                        break;
+                    }
+                    message = delta_rx.recv() => {
+                        let Some(text) = message else { break };
+                        let chunk = text_chunk(
+                            &forward_id,
+                            created,
+                            &forward_model,
+                            json!({ "content": text }),
+                            None,
+                            None,
+                        );
+                        if forward_sender.send(Ok(chunk)).is_err() {
+                            forward_cancel.store(true, Ordering::Relaxed);
+                            break;
+                        }
+                    }
                 }
             }
         });
@@ -153,6 +168,7 @@ fn stream_response(
                 target: resolved.target,
                 prompt,
                 delta: Some(delta_tx),
+                cancel: cancel.clone(),
             })
             .await;
         let _ = forward.await;
@@ -189,7 +205,8 @@ fn stream_response(
         state
             .metrics
             .finish(started, &public_id, &driver_id, 200, true);
-        state.core.registry.mark_ready(&public_id).await;
+        let core = state.core().await;
+        core.registry.mark_ready(&public_id).await;
     });
 
     let stream = stream::unfold(receiver, |mut receiver| async move {

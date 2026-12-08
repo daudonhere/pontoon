@@ -13,7 +13,8 @@ use crate::prompt::now_unix;
 
 pub async fn list(State(state): State<Arc<AppState>>) -> Json<Value> {
     let created = now_unix();
-    let models = state.core.registry.list().await;
+    let core = state.core().await;
+    let models = core.registry.list().await;
     let data: Vec<Value> = models.iter().map(|model| entry(model, created)).collect();
     Json(json!({ "object": "list", "data": data }))
 }
@@ -22,7 +23,8 @@ pub async fn get(
     State(state): State<Arc<AppState>>,
     Path(id): Path<String>,
 ) -> Result<Json<Value>, BridgeError> {
-    let model = state.core.registry.resolve(&id).await.ok_or_else(|| {
+    let core = state.core().await;
+    let model = core.registry.resolve(&id).await.ok_or_else(|| {
         BridgeError::not_found(
             "model_not_found",
             format!("No model matches \"{id}\". Run `pontoon list` to see available ids."),

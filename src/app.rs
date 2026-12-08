@@ -1,6 +1,7 @@
 //! Shared runtime state and request accounting.
 
 use std::collections::VecDeque;
+use std::sync::Arc;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
@@ -10,7 +11,7 @@ use serde::Serialize;
 use crate::core::Core;
 
 pub struct AppState {
-    pub core: Core,
+    core: tokio::sync::RwLock<Arc<Core>>,
     pub key: tokio::sync::RwLock<String>,
     pub metrics: Metrics,
 }
@@ -19,10 +20,19 @@ impl AppState {
     pub fn new(core: Core) -> Self {
         let key = core.key.clone();
         Self {
-            core,
+            core: tokio::sync::RwLock::new(Arc::new(core)),
             key: tokio::sync::RwLock::new(key),
             metrics: Metrics::new(),
         }
+    }
+
+    pub async fn core(&self) -> Arc<Core> {
+        self.core.read().await.clone()
+    }
+
+    /// Swap in a freshly detected Core, used by `POST /api/detect`.
+    pub async fn replace_core(&self, core: Core) {
+        *self.core.write().await = Arc::new(core);
     }
 }
 
@@ -75,7 +85,7 @@ impl Metrics {
 
     pub fn finish(&self, started: Instant, model: &str, driver: &str, status: u16, stream: bool) {
         self.active.fetch_sub(1, Ordering::Relaxed);
-        if status >= 400 {
+        if status >= 400 && status != 499 {
             self.errors.fetch_add(1, Ordering::Relaxed);
         }
         let duration = started.elapsed();

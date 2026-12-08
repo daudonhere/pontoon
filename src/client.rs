@@ -152,13 +152,20 @@ impl Client {
         let mut buffer = String::new();
         let mut usage = None;
 
-        while let Some(chunk) = stream.next().await {
-            let chunk = match chunk {
-                Ok(chunk) => chunk,
-                Err(error) => {
-                    let _ = sender.send(ChatEvent::Error(format!("stream interrupted: {error}")));
-                    return;
-                }
+        let closed = sender.closed();
+        tokio::pin!(closed);
+        loop {
+            let chunk = tokio::select! {
+                _ = &mut closed => return,
+                next = stream.next() => match next {
+                    Some(Ok(chunk)) => chunk,
+                    Some(Err(error)) => {
+                        let _ =
+                            sender.send(ChatEvent::Error(format!("stream interrupted: {error}")));
+                        return;
+                    }
+                    None => break,
+                },
             };
             buffer.push_str(&String::from_utf8_lossy(&chunk));
 

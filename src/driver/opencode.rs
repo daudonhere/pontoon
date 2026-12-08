@@ -235,6 +235,13 @@ impl OpencodeDriver {
         let mut tool_calls_since: Option<Instant> = None;
 
         loop {
+            if request.cancelled() {
+                return Err(BridgeError::new(
+                    499,
+                    "client_closed",
+                    "OpenCode request cancelled by the client",
+                ));
+            }
             if started.elapsed() > self.settings.timeout {
                 return Err(BridgeError::timeout(
                     "opencode_timeout",

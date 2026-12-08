@@ -1,5 +1,8 @@
 //! Streaming response parsing shared by every command-line driver.
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use async_trait::async_trait;
 use tokio::sync::mpsc;
 
@@ -7,9 +10,10 @@ use crate::error::BridgeResult;
 use crate::model::{Target, UpstreamModel};
 
 pub mod command;
+mod command_models;
 pub mod opencode;
 mod opencode_body;
-mod process;
+pub(crate) mod process;
 
 pub use command::CommandDriver;
 pub use opencode::OpencodeDriver;
@@ -52,6 +56,7 @@ pub struct ChatRequest {
     pub target: Target,
     pub prompt: String,
     pub delta: Option<mpsc::UnboundedSender<String>>,
+    pub cancel: Arc<AtomicBool>,
 }
 
 impl ChatRequest {
@@ -59,9 +64,15 @@ impl ChatRequest {
         if text.is_empty() {
             return;
         }
-        if let Some(sender) = &self.delta {
-            let _ = sender.send(text.to_string());
+        if let Some(sender) = &self.delta
+            && sender.send(text.to_string()).is_err()
+        {
+            self.cancel.store(true, Ordering::Relaxed);
         }
+    }
+
+    pub fn cancelled(&self) -> bool {
+        self.cancel.load(Ordering::Relaxed)
     }
 }
 

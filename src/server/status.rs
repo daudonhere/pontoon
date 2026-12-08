@@ -28,14 +28,14 @@ pub async fn info() -> Json<Value> {
 }
 
 pub async fn snapshot(State(state): State<Arc<AppState>>) -> BridgeResult<Json<Value>> {
-    let models = state.core.registry.list().await;
+    let core = state.core().await;
+    let models = core.registry.list().await;
     let mut per_driver: std::collections::BTreeMap<String, usize> = Default::default();
     for model in &models {
         *per_driver.entry(model.driver.clone()).or_default() += 1;
     }
 
-    let drivers: Vec<Value> = state
-        .core
+    let drivers: Vec<Value> = core
         .runtimes
         .iter()
         .map(|runtime| {
@@ -54,7 +54,7 @@ pub async fn snapshot(State(state): State<Arc<AppState>>) -> BridgeResult<Json<V
         .collect();
 
     let current = state.key.read().await.clone();
-    let config = &state.core.config;
+    let config = &core.config;
     Ok(Json(json!({
         "service": {
             "name": "pontoon",
@@ -74,19 +74,21 @@ pub async fn snapshot(State(state): State<Arc<AppState>>) -> BridgeResult<Json<V
             "drivers": per_driver,
         },
         "drivers": drivers,
-        "tools": state.core.catalog.tools().len(),
+        "tools": core.catalog.tools().len(),
     })))
 }
 
-pub async fn detect(State(state): State<Arc<AppState>>) -> Json<Value> {
-    state.core.registry.invalidate().await;
-    let models = state.core.registry.list().await;
-    Json(json!({
+pub async fn detect(State(state): State<Arc<AppState>>) -> BridgeResult<Json<Value>> {
+    let fresh = crate::core::Core::load()?;
+    state.replace_core(fresh).await;
+    let core = state.core().await;
+    let models = core.registry.list().await;
+    Ok(Json(json!({
         "models": models.len(),
-        "drivers": state.core.drivers.len(),
+        "drivers": core.drivers.len(),
         "detected_at": crate::prompt::now_unix(),
-        "note": "Re-installed CLIs are picked up after `pontoon restart`.",
-    }))
+        "note": "Drivers and models were re-detected without restarting the daemon.",
+    })))
 }
 
 pub async fn rotate_key(State(state): State<Arc<AppState>>) -> BridgeResult<Json<Value>> {

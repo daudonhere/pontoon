@@ -66,7 +66,7 @@ fn help(state: &mut State) {
          /models              list discovered models\n\
          /key                 show the full local API key\n\
          /config              endpoint, model, masked key\n\
-         /detect              re-scan models from the daemon\n\
+         /detect              re-detect drivers and models\n\
          /background          keep the HTTP server running in the background\n\
          /start /stop         start or stop the background daemon\n\
          /restart             restart the daemon\n\
