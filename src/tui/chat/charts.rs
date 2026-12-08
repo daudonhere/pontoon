@@ -1,11 +1,10 @@
-//! Usage charts for the left side of the chat TUI.
+//! Usage chart and breakdown for the left side of the chat TUI.
 
 use ratatui::Frame;
 use ratatui::layout::{Alignment, Constraint, Direction, Layout, Rect};
 use ratatui::style::{Color, Style};
-use ratatui::symbols;
 use ratatui::text::{Line, Span};
-use ratatui::widgets::{Axis, Block, BorderType, Borders, Chart, Dataset, GraphType, Paragraph};
+use ratatui::widgets::{Bar, BarChart, Block, BorderType, Borders, Paragraph};
 
 use crate::client::MetricsView;
 
@@ -27,13 +26,8 @@ pub fn draw(frame: &mut Frame, area: Rect, state: &State) {
         .direction(Direction::Vertical)
         .constraints([Constraint::Percentage(58), Constraint::Percentage(42)])
         .split(area);
-    draw_line(frame, rows[0], &state.metrics);
-    let bottom = Layout::default()
-        .direction(Direction::Horizontal)
-        .constraints([Constraint::Percentage(44), Constraint::Percentage(56)])
-        .split(rows[1]);
-    draw_donut(frame, bottom[0], &state.metrics);
-    draw_legend(frame, bottom[1], &state.metrics);
+    draw_bars(frame, rows[0], &state.metrics);
+    draw_breakdown(frame, rows[1], &state.metrics);
 }
 
 pub fn panel(title: impl Into<String>) -> Block<'static> {
@@ -49,15 +43,16 @@ pub fn panel(title: impl Into<String>) -> Block<'static> {
     }
 }
 
-fn draw_line(frame: &mut Frame, area: Rect, metrics: &MetricsView) {
+fn draw_bars(frame: &mut Frame, area: Rect, metrics: &MetricsView) {
+    let groups = groups(metrics, 6);
+    let max = groups.iter().map(|group| group.2).max().unwrap_or(0);
     let title = format!(
-        " usage · {} req · {} tok ",
-        metrics.requests,
+        " usage · tokens by model · {} tok ",
         compact(metrics.tokens)
     );
-    if metrics.recent.is_empty() {
+    if groups.is_empty() || max == 0 {
         frame.render_widget(
-            Paragraph::new("no requests yet")
+            Paragraph::new("no token usage yet")
                 .block(panel(title))
                 .alignment(Alignment::Center)
                 .style(Style::default().fg(DIM)),
@@ -66,101 +61,27 @@ fn draw_line(frame: &mut Frame, area: Rect, metrics: &MetricsView) {
         return;
     }
 
-    let points: Vec<(f64, f64)> = metrics
-        .recent
+    let bars: Vec<Bar> = groups
         .iter()
-        .enumerate()
-        .map(|(index, point)| (index as f64, point.tokens as f64))
+        .filter(|group| group.2 > 0)
+        .map(|(model, _, tokens, color)| {
+            Bar::default()
+                .value(*tokens)
+                .label(short(model, 12))
+                .style(Style::default().fg(*color))
+        })
         .collect();
-    let max_y = points
-        .iter()
-        .map(|(_, y)| *y)
-        .fold(1.0_f64, f64::max)
-        .max(1.0);
-    let mid = (max_y / 2.0).round();
-    let datasets = vec![
-        Dataset::default()
-            .name("tokens")
-            .marker(symbols::Marker::Braille)
-            .graph_type(GraphType::Line)
-            .style(Style::default().fg(ACCENT))
-            .data(&points),
-    ];
-    let chart = Chart::new(datasets)
+    let chart = BarChart::new(bars)
         .block(panel(title))
-        .x_axis(
-            Axis::default()
-                .title("recent requests")
-                .style(Style::default().fg(DIM))
-                .bounds([0.0, (points.len().saturating_sub(1)) as f64]),
-        )
-        .y_axis(
-            Axis::default()
-                .style(Style::default().fg(DIM))
-                .bounds([0.0, max_y])
-                .labels(vec![
-                    Span::raw("0"),
-                    Span::raw(compact(mid as u64)),
-                    Span::raw(compact(max_y as u64)),
-                ]),
-        );
+        .max(max)
+        .bar_width(12)
+        .bar_gap(2)
+        .bar_style(Style::default().fg(ACCENT))
+        .label_style(Style::default().fg(DIM));
     frame.render_widget(chart, area);
 }
 
-fn draw_donut(frame: &mut Frame, area: Rect, metrics: &MetricsView) {
-    let block = panel(" model share ");
-    let inner = block.inner(area);
-    frame.render_widget(block, area);
-
-    let slices = slices(metrics);
-    if slices.is_empty() || inner.width < 6 || inner.height < 3 {
-        frame.render_widget(
-            Paragraph::new("no traffic")
-                .alignment(Alignment::Center)
-                .style(Style::default().fg(DIM)),
-            inner,
-        );
-        return;
-    }
-
-    let width = inner.width as usize;
-    let height = inner.height as usize;
-    let center_x = (width as f64 - 1.0) / 2.0;
-    let center_y = (height as f64 - 1.0) / 2.0;
-    let radius = (width as f64 / 2.0 - 1.0).min(height as f64 - 1.0);
-    let inner_radius = radius * 0.54;
-    let total: u64 = slices.iter().map(|slice| slice.1).sum();
-    if total == 0 || radius <= 0.0 {
-        return;
-    }
-
-    let mut lines = Vec::with_capacity(height);
-    for row in 0..height {
-        let mut spans = Vec::with_capacity(width);
-        for column in 0..width {
-            let dx = column as f64 - center_x;
-            let dy = (row as f64 - center_y) * 2.0;
-            let distance = (dx * dx + dy * dy).sqrt();
-            if distance >= inner_radius && distance <= radius {
-                let mut angle = dy.atan2(dx);
-                if angle < 0.0 {
-                    angle += std::f64::consts::TAU;
-                }
-                let fraction = angle / std::f64::consts::TAU;
-                spans.push(Span::styled(
-                    "█",
-                    Style::default().fg(color_for(fraction, &slices, total)),
-                ));
-            } else {
-                spans.push(Span::raw(" "));
-            }
-        }
-        lines.push(Line::from(spans));
-    }
-    frame.render_widget(Paragraph::new(lines), inner);
-}
-
-fn draw_legend(frame: &mut Frame, area: Rect, metrics: &MetricsView) {
+fn draw_breakdown(frame: &mut Frame, area: Rect, metrics: &MetricsView) {
     let block = panel(" breakdown ");
     let inner = block.inner(area);
     let width = inner.width.saturating_sub(2) as usize;
@@ -179,11 +100,19 @@ fn draw_legend(frame: &mut Frame, area: Rect, metrics: &MetricsView) {
             Style::default().fg(TEXT),
         ),
     ]));
+    if metrics.errors > 0 {
+        lines.push(Line::from(vec![
+            Span::styled("errors ", Style::default().fg(DIM)),
+            Span::styled(metrics.errors.to_string(), Style::default().fg(YELLOW)),
+            Span::styled("   active ", Style::default().fg(DIM)),
+            Span::styled(metrics.active.to_string(), Style::default().fg(YELLOW)),
+        ]));
+    }
     lines.push(Line::from(""));
 
-    let slices = slices(metrics);
-    let total: u64 = slices.iter().map(|slice| slice.1).sum();
-    for (model, requests, color) in &slices {
+    let groups = groups(metrics, 6);
+    let total: u64 = groups.iter().map(|group| group.1).sum();
+    for (model, requests, tokens, color) in &groups {
         let percent = if total == 0 {
             0.0
         } else {
@@ -192,11 +121,21 @@ fn draw_legend(frame: &mut Frame, area: Rect, metrics: &MetricsView) {
         lines.push(Line::from(vec![
             Span::styled("● ", Style::default().fg(*color)),
             Span::styled(
-                short(model, width.saturating_sub(14)),
+                short(model, width.saturating_sub(22)),
                 Style::default().fg(TEXT),
             ),
-            Span::styled(format!("  {:>4.1}%", percent), Style::default().fg(DIM)),
+            Span::styled(format!("  {percent:>4.1}%"), Style::default().fg(DIM)),
+            Span::styled(
+                format!("   {} req · {} tok", compact(*requests), compact(*tokens)),
+                Style::default().fg(DIM),
+            ),
         ]));
+    }
+    if groups.is_empty() {
+        lines.push(Line::from(Span::styled(
+            "no traffic yet",
+            Style::default().fg(DIM),
+        )));
     }
 
     if let Some((day, stats)) = metrics.by_day.last() {
@@ -207,51 +146,42 @@ fn draw_legend(frame: &mut Frame, area: Rect, metrics: &MetricsView) {
                 format!("{} req · {} tok", stats.requests, compact(stats.tokens)),
                 Style::default().fg(TEXT),
             ),
+            Span::styled(
+                format!("   uptime {}s", metrics.uptime_secs),
+                Style::default().fg(DIM),
+            ),
         ]));
-    }
-    if metrics.active > 0 {
-        lines.push(Line::from(Span::styled(
-            format!("{} active request(s)", metrics.active),
-            Style::default().fg(YELLOW),
-        )));
     }
 
     frame.render_widget(Paragraph::new(lines).block(block), area);
 }
 
-fn slices(metrics: &MetricsView) -> Vec<(String, u64, Color)> {
+fn groups(metrics: &MetricsView, limit: usize) -> Vec<(String, u64, u64, Color)> {
     let mut out = Vec::new();
-    let mut other = 0u64;
+    let mut other_requests = 0u64;
+    let mut other_tokens = 0u64;
     for (index, (model, stats)) in metrics.by_model.iter().enumerate() {
-        if index < 5 {
+        if index < limit {
             out.push((
                 model.clone(),
                 stats.requests,
+                stats.tokens,
                 PALETTE[index % PALETTE.len()],
             ));
         } else {
-            other += stats.requests;
+            other_requests += stats.requests;
+            other_tokens += stats.tokens;
         }
     }
-    if other > 0 {
-        out.push(("other".to_string(), other, PALETTE[6]));
+    if other_requests > 0 {
+        out.push((
+            "other".to_string(),
+            other_requests,
+            other_tokens,
+            PALETTE[limit % PALETTE.len()],
+        ));
     }
     out
-}
-
-fn color_for(fraction: f64, slices: &[(String, u64, Color)], total: u64) -> Color {
-    let mut seen = 0u64;
-    let target = (fraction * total as f64) as u64;
-    for (_, requests, color) in slices {
-        seen += requests;
-        if seen > target {
-            return *color;
-        }
-    }
-    slices
-        .last()
-        .map(|slice| slice.2)
-        .unwrap_or(Color::DarkGray)
 }
 
 fn short(text: &str, max: usize) -> String {

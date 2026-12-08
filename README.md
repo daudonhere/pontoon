@@ -57,9 +57,8 @@ That is the whole command. On first run Pontoon:
 The UI is split into three parts:
 
 - **header** — endpoint, masked key, total models, daemon status
-- **left** — live token-usage line chart, model-share donut, and a breakdown
-  with total requests, tokens, average latency, today's usage, and per-model
-  percentages
+- **left** — a live token-usage bar chart per model and a breakdown with total
+  requests, tokens, average latency, today's usage, and per-model percentages
 - **right** — bubble chat transcript, a multi-line message box, and a command
   palette that appears as soon as you type `/`
 
@@ -68,19 +67,19 @@ The UI is split into three parts:
 │endpoint : http://127.0.0.1:8790/v1    key : sk-pontoon-3…dce6      │
 │total models : 130    daemon : up                                   │
 ╰────────────────────────────────────────────────────────────────────╯
-╭ usage · 12 req · 48.2k tok ──────────────╮╭ chat ──────────────────╮
-│                                     ⣀⠤⠒ ││· system                │
-│                              ⣀⠤⠒⠉     ││  connected …            │
-│                       ⣀⠤⠒⠉           ││                        │
-│                ⣀⠤⠒⠉                 ││                     you│
-│         ⣀⠤⠒⠉                       ││   explain this error   │
+╭ usage · tokens by model · 48.2k tok ─────╮╭ chat ──────────────────╮
+│    ███   ██                             ││· system                │
+│    ███   ██                             ││  connected …            │
+│    ███   ██                             ││                        │
+│    ███   ██                             ││                     you│
+│ oc/deep  kil/auto                       ││   explain this error   │
 ╰──────────────────────────────────────────╯│ pontoon                │
-╭ model share ─╮╭ breakdown ───────────────╮│ The trace shows …      │
-│    ██████    ││total 12 req   tokens 48k │╰────────────────────────╯
-│  ███    ███  ││● oc/deepseek-v4   58.0%  │╭ commands ──────────────╮
-│  ███    ███  ││● kilo/auto        42.0%  ││/model  pick a model    │
-│    ██████    ││2026-12-08 12 req · 48k   ││/status daemon and key  │
-╰──────────────╯╰──────────────────────────╯╰────────────────────────╯
+╭ breakdown ───────────────────────────────╮│ The trace shows …      │
+│total 12 req   tokens 48.2k   avg 820ms   │╰────────────────────────╯
+│● oc/deepseek-v4   58.0%   7 req · 31k tok│╭ commands ──────────────╮
+│● kilo/auto        42.0%   5 req · 17k tok││/model  pick a model    │
+│2026-12-08 12 req · 48.2k tok  uptime 92s ││/status daemon and key  │
+╰──────────────────────────────────────────╯╰────────────────────────╯
 ╭ message ───────────────────────────────────────────────────────────╮
 │› ▌  type a message or /help                                        │
 ╰────────────────────────────────────────────────────────────────────╯
