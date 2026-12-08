@@ -125,7 +125,7 @@ pub async fn probe_versions(runtimes: &mut [ToolRuntime]) {
 async fn probe_one(bin: &PathBuf) -> (Option<String>, Option<String>) {
     let mut command = Command::new(bin);
     command.arg("--version").kill_on_drop(true);
-    match tokio::time::timeout(Duration::from_secs(2), command.output()).await {
+    match tokio::time::timeout(Duration::from_secs(4), command.output()).await {
         Ok(Ok(output)) => {
             let mut text = String::from_utf8_lossy(&output.stdout).trim().to_string();
             if text.is_empty() {
