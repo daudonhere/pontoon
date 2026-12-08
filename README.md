@@ -5,10 +5,10 @@ pontoon
     ‿‿
 ```
 
-One OpenAI-compatible endpoint in front of the AI coding CLIs already installed
-on your machine. Pontoon finds their providers and models, namespaces every
-model id under `pontoon/`, and serves a single local API that any OpenAI client
-can use.
+A terminal UI and local OpenAI-compatible endpoint in front of the AI coding
+CLIs already installed on your machine. Pontoon finds their providers and
+models, namespaces every model id under `pontoon/`, and lets you chat with any
+of them from the terminal or through any OpenAI client.
 
 The data direction is the opposite of a gateway: **Pontoon calls the CLIs; the
 CLIs never call Pontoon.** Pontoon does not read OAuth tokens or keychains and
@@ -16,12 +16,9 @@ does not call provider APIs directly. It runs each request through the CLI you
 already logged in to.
 
 ```
-OpenAI client ──▶ http://127.0.0.1:8790/v1 ──▶ pontoon
-                                                ├─▶ OpenCode local server (HTTP)
-                                                ├─▶ kilocode run --format json
-                                                ├─▶ claude -p --output-format stream-json
-                                                ├─▶ codex exec --json
-                                                └─▶ gemini -p --output-format stream-json
+pontoon TUI ──┐
+              ├──▶ http://127.0.0.1:8790/v1 ──▶ pontoon daemon ──▶ installed CLIs
+OpenAI client ┘
 ```
 
 ## Install
@@ -29,41 +26,82 @@ OpenAI client ──▶ http://127.0.0.1:8790/v1 ──▶ pontoon
 Requires Rust 1.85 or newer.
 
 ```sh
+git clone https://github.com/daudonhere/pontoon.git
+cd pontoon
+./scripts/install.sh
+```
+
+The script builds the release binary, installs it to `~/.local/bin/pontoon`,
+and prints an installation summary. If `~/.local/bin` is not in your `PATH`,
+add it to your shell profile.
+
+Manual equivalent:
+
+```sh
 cargo build --release
 install -m 755 target/release/pontoon ~/.local/bin/pontoon
 ```
 
-## Quick start
+## First run
 
 ```sh
-pontoon start          # detect CLIs, create an API key, run in the background
-pontoon list           # every `pontoon/...` model that was discovered
-pontoon status         # endpoint + masked API key
-pontoon status --show-key
+pontoon
 ```
 
-Then point your OpenAI client at:
+That is the whole command. On first run Pontoon:
+
+1. creates a local API key,
+2. starts the daemon in the background on `127.0.0.1:8790`,
+3. discovers every installed CLI and its models,
+4. opens the chat UI.
+
+The UI has a header with the endpoint, daemon state, and current model, a chat
+transcript, a multi-line message box, and a status line. Chat with a model to
+verify the API key and the driver end to end.
 
 ```
-Base URL: http://127.0.0.1:8790/v1
-API key:  sk-pontoon-...
+┌────────────────────────────────────────────────────────────────────┐
+│pontoon ‿‿  local model bridge                                     │
+│endpoint http://127.0.0.1:8790/v1  daemon up  model pontoon/...    │
+└────────────────────────────────────────────────────────────────────┘
+┌ chat ──────────────────────────────────────────────────────────────┐
+│▌ you                                                               │
+│explain this error                                                  │
+│                                                                    │
+│▌ pontoon                                                           │
+│The trace shows an invalid model id …                               │
+└────────────────────────────────────────────────────────────────────┘
+┌ message ───────────────────────────────────────────────────────────┐
+│› ▌  type a message or /help                                        │
+└────────────────────────────────────────────────────────────────────┘
+enter send   ctrl+j newline   /help commands   ctrl+c quit
 ```
 
-Try it with curl:
+Keys: `Enter` send, `Ctrl+J` newline, `Up`/`Down` history, `PgUp`/`PgDn` scroll,
+`Ctrl+C` quit.
 
-```sh
-KEY=$(pontoon status --show-key --json | python3 -c 'import json,sys;print(json.load(sys.stdin)["api_key"])')
+## Slash commands
 
-curl http://127.0.0.1:8790/v1/chat/completions \
-  -H "Authorization: Bearer $KEY" \
-  -H 'Content-Type: application/json' \
-  -d '{
-    "model": "pontoon/kilo/kilo-auto/free",
-    "messages": [{"role": "user", "content": "hello"}]
-  }'
-```
+| Command       | What it does                                          |
+| ------------- | ----------------------------------------------------- |
+| `/help`       | List every command and key binding                    |
+| `/status`     | Daemon pid, uptime, models, traffic, masked key       |
+| `/model`      | Open the model picker (type to filter, arrows, Enter) |
+| `/model <id>` | Switch directly to a model id                         |
+| `/models`     | List the discovered models                            |
+| `/key`        | Show the full local API key                           |
+| `/config`     | Endpoint, current model, daemon state, masked key     |
+| `/detect`     | Re-scan models from the daemon                        |
+| `/background` | Keep the HTTP server running in the background        |
+| `/start`      | Start the background daemon                           |
+| `/stop`       | Stop the background daemon                            |
+| `/restart`    | Restart the daemon                                    |
+| `/refresh`    | Rotate the API key                                    |
+| `/clear`      | Clear the conversation                                |
+| `/quit`       | Leave the TUI                                         |
 
-Streaming works with `"stream": true` (server-sent events).
+The daemon keeps running after the TUI exits so other clients stay connected.
+Use `pontoon stop` or `/stop` when you want it gone.
 
 ## Model ids
 
@@ -81,6 +119,31 @@ pontoon/claude/sonnet
 The resolver also accepts `oc/big-pickle` without the prefix, and the old
 `oc:` / `kilo:` spellings. Models from tools that are installed but not logged
 in are still listed, with `needs_login` as their status.
+
+## Use it from any OpenAI client
+
+```sh
+pontoon status --show-key
+```
+
+```
+Base URL: http://127.0.0.1:8790/v1
+API key:  sk-pontoon-...
+```
+
+```sh
+KEY=$(pontoon status --show-key --json | python3 -c 'import json,sys;print(json.load(sys.stdin)["api_key"])')
+
+curl http://127.0.0.1:8790/v1/chat/completions \
+  -H "Authorization: Bearer $KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "model": "pontoon/kilo/kilo-auto/free",
+    "messages": [{"role": "user", "content": "hello"}]
+  }'
+```
+
+Streaming works with `"stream": true` (server-sent events).
 
 ## Supported tools
 
@@ -108,31 +171,34 @@ until a verified read-only invocation is added to the catalog.
 Adding a tool should not require Rust changes: add a `[[tool]]` block with its
 binaries, config paths, a model strategy, and a chat argument template.
 
+## Command-line interface
+
+The TUI is the default, but every operation is also scriptable:
+
+| Command           | Purpose                                           |
+| ----------------- | ------------------------------------------------- |
+| `pontoon`         | Open the chat TUI (starts the daemon if needed)   |
+| `pontoon start`   | Start the daemon in the background                |
+| `pontoon serve`   | Run the server in the foreground                  |
+| `pontoon stop`    | Stop the daemon                                   |
+| `pontoon restart` | Stop and start                                    |
+| `pontoon status`  | Endpoint, masked key, driver count                |
+| `pontoon list`    | Discovered models (`--json`, `--all`)             |
+| `pontoon detect`  | Installed CLIs, versions, auth hints              |
+| `pontoon doctor`  | Check paths, key, daemon, and credentials         |
+| `pontoon refresh` | Rotate the API key                                |
+| `pontoon logs`    | Daemon log (`--follow` to stream)                 |
+| `pontoon top`     | Read-only monitor (drivers, requests, throughput) |
+
 ## Safety model
 
 - Binds to loopback only (`127.0.0.1`) by default.
 - One local key (`sk-pontoon-...`), checked in constant time. Rotate with
-  `pontoon refresh` or from the TUI.
+  `/refresh`, `pontoon refresh`, or from the monitor.
 - Chat only. File editing and shell tools are denied for OpenCode; command
   drivers pass read-only / plan flags where the CLI supports them.
 - Working directories live under `~/.local/share/pontoon/workspace/`.
 - Credentials are never copied out of the CLIs.
-
-## Commands
-
-| Command           | Purpose                                         |
-| ----------------- | ----------------------------------------------- |
-| `pontoon start`   | Start the daemon in the background              |
-| `pontoon serve`   | Run the server in the foreground                |
-| `pontoon stop`    | Stop the daemon                                 |
-| `pontoon restart` | Stop and start                                  |
-| `pontoon status`  | Endpoint, masked key, driver count              |
-| `pontoon list`    | Discovered models (`--json`, `--all`)           |
-| `pontoon detect`  | Installed CLIs, versions, auth hints            |
-| `pontoon doctor`  | Check paths, key, daemon, and credentials       |
-| `pontoon refresh` | Rotate the API key                              |
-| `pontoon logs`    | Daemon log (`--follow` to stream)               |
-| `pontoon top`     | Read-only terminal monitor, `k` rotates the key |
 
 ## HTTP API
 
@@ -142,7 +208,8 @@ binaries, config paths, a model strategy, and a chat argument template.
 | GET    | `/v1/models/{id}`      | Single model                           |
 | POST   | `/v1/chat/completions` | Streaming and non-streaming            |
 | GET    | `/health`              | Unauthenticated health check           |
-| GET    | `/api/status`          | Snapshot used by `pontoon top`         |
+| GET    | `/api/status`          | Snapshot used by the TUI               |
+| POST   | `/api/detect`          | Re-scan models                         |
 | POST   | `/api/key/rotate`      | Rotate the key                         |
 
 Authentication accepts `Authorization: Bearer <key>` and `x-api-key: <key>`.

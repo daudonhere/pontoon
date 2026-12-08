@@ -1,9 +1,8 @@
 //! Command-line interface.
 
 mod commands;
-mod daemon;
+pub(crate) mod daemon;
 mod inspect;
-mod local;
 
 use clap::{Parser, Subcommand};
 use tracing_subscriber::EnvFilter;
@@ -12,16 +11,17 @@ use tracing_subscriber::EnvFilter;
 #[command(
     name = "pontoon",
     version,
-    about = "Bridge your AI model from the CLI tools installed on this machine",
-    arg_required_else_help = true
+    about = "Bridge your AI model from the CLI tools installed on this machine"
 )]
 struct Cli {
     #[command(subcommand)]
-    command: Command,
+    command: Option<Command>,
 }
 
 #[derive(Subcommand)]
 enum Command {
+    /// Open the interactive chat UI (default when no command is given).
+    Chat,
     /// Start the daemon in the background.
     Start,
     /// Run the server in the foreground.
@@ -89,16 +89,17 @@ pub async fn run() -> anyhow::Result<()> {
         .init();
 
     match cli.command {
-        Command::Start => commands::start().await,
-        Command::Serve => commands::serve().await,
-        Command::Stop => commands::stop().await,
-        Command::Restart => commands::restart().await,
-        Command::Status { show_key, json } => commands::status(show_key, json).await,
-        Command::List { all, json } => inspect::list(all, json).await,
-        Command::Detect { json } => inspect::detect(json).await,
-        Command::Doctor { json } => inspect::doctor(json).await,
-        Command::Refresh { show } => commands::refresh(show).await,
-        Command::Logs { lines, follow } => commands::logs(lines, follow).await,
-        Command::Top => commands::top().await,
+        None | Some(Command::Chat) => crate::tui::chat::run().await,
+        Some(Command::Start) => commands::start().await,
+        Some(Command::Serve) => commands::serve().await,
+        Some(Command::Stop) => commands::stop().await,
+        Some(Command::Restart) => commands::restart().await,
+        Some(Command::Status { show_key, json }) => commands::status(show_key, json).await,
+        Some(Command::List { all, json }) => inspect::list(all, json).await,
+        Some(Command::Detect { json }) => inspect::detect(json).await,
+        Some(Command::Doctor { json }) => inspect::doctor(json).await,
+        Some(Command::Refresh { show }) => commands::refresh(show).await,
+        Some(Command::Logs { lines, follow }) => commands::logs(lines, follow).await,
+        Some(Command::Top) => commands::top().await,
     }
 }

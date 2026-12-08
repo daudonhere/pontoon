@@ -7,6 +7,7 @@ use anyhow::{Context, Result, bail};
 use serde_json::Value;
 
 use crate::app::AppState;
+use crate::client::Client;
 use crate::config::Config;
 use crate::core::Core;
 use crate::key;
@@ -14,7 +15,7 @@ use crate::paths;
 use crate::server;
 use crate::tui;
 
-use super::{daemon, local};
+use super::daemon;
 
 fn base_url(host: &str, port: u16) -> String {
     if host.contains(':') && !host.starts_with('[') {
@@ -107,7 +108,7 @@ pub async fn status(show_key: bool, json: bool) -> Result<()> {
     let mut drivers = None;
     if running
         && let Some(key) = &stored
-        && let Ok(client) = local::Local::new(&host, port, key.clone())
+        && let Ok(client) = Client::new(&host, port, key.clone())
         && let Ok(snapshot) = client.status().await
     {
         models = snapshot
@@ -155,7 +156,7 @@ pub async fn refresh(show: bool) -> Result<()> {
     let current = key::current();
 
     let next = if running && current.is_some() {
-        let client = local::Local::new(&config.host, config.port, current.clone().unwrap())?;
+        let client = Client::new(&config.host, config.port, current.clone().unwrap())?;
         let value = client.rotate().await.context("could not rotate the key")?;
         value
             .get("api_key")
@@ -211,7 +212,7 @@ pub async fn logs(lines: usize, follow: bool) -> Result<()> {
 pub async fn top() -> Result<()> {
     let config = Config::load()?;
     let key = key::current().context("no api key yet; run `pontoon start` first")?;
-    tui::run(&config.host, config.port, key).await
+    tui::run_monitor(&config.host, config.port, key).await
 }
 
 /// Used by `doctor` through the inspect module.
