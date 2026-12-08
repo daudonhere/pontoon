@@ -56,16 +56,10 @@ fn draw_header(frame: &mut Frame, area: Rect, state: &State) {
     };
 
     let lines = vec![
-        Line::from(vec![
-            Span::styled(
-                "pontoon",
-                Style::default()
-                    .fg(Color::Cyan)
-                    .add_modifier(Modifier::BOLD),
-            ),
-            Span::styled(" ‿‿", Style::default().fg(Color::Magenta)),
-            Span::styled("  local model bridge", Style::default().fg(Color::DarkGray)),
-        ]),
+        Line::from(Span::styled(
+            "local model bridge",
+            Style::default().fg(Color::DarkGray),
+        )),
         Line::from(vec![
             Span::styled("endpoint ", Style::default().fg(Color::DarkGray)),
             Span::raw(state.endpoint.clone()),
