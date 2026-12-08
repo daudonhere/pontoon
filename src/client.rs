@@ -10,6 +10,10 @@ use tokio::sync::mpsc;
 
 use crate::prompt::ChatMessage;
 
+mod metrics;
+
+pub use metrics::{ChartPoint, MetricsView, UsageStat};
+
 #[derive(Clone, Debug)]
 pub struct ModelSummary {
     pub id: String,

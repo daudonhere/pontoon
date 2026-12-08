@@ -33,6 +33,7 @@ fn router(state: Arc<AppState>) -> Router {
         .route("/v1/models/{*id}", get(models::get))
         .route("/v1/chat/completions", post(chat::completions))
         .route("/api/status", get(status::snapshot))
+        .route("/api/metrics", get(status::metrics))
         .route("/api/detect", post(status::detect))
         .route("/api/key/rotate", post(status::rotate_key))
         .layer(middleware::from_fn_with_state(state.clone(), auth::require));

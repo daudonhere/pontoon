@@ -14,6 +14,13 @@ pub async fn health() -> Json<Value> {
     Json(json!({ "status": "ok" }))
 }
 
+pub async fn metrics(State(state): State<Arc<AppState>>) -> Json<Value> {
+    Json(
+        serde_json::to_value(state.metrics.snapshot())
+            .unwrap_or_else(|_| json!({ "error": "metrics unavailable" })),
+    )
+}
+
 pub async fn info() -> Json<Value> {
     Json(json!({
         "name": "pontoon",

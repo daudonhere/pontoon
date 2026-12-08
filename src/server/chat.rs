@@ -78,9 +78,15 @@ pub async fn completions(
         .await
     {
         Ok(result) => {
-            state
-                .metrics
-                .finish(started, &resolved.public_id, &resolved.driver, 200, false);
+            let tokens = result.usage.map(|usage| usage.total_tokens).unwrap_or(0);
+            state.metrics.finish(
+                started,
+                &resolved.public_id,
+                &resolved.driver,
+                200,
+                false,
+                tokens,
+            );
             core.registry.mark_ready(&resolved.public_id).await;
             Ok(Json(completion_body(&resolved, &id, created, result)).into_response())
         }
@@ -91,6 +97,7 @@ pub async fn completions(
                 &resolved.driver,
                 error.status,
                 false,
+                0,
             );
             Err(error)
         }
@@ -126,7 +133,7 @@ fn stream_response(
             cancel.store(true, Ordering::Relaxed);
             state
                 .metrics
-                .finish(started, &public_id, &driver_id, 499, true);
+                .finish(started, &public_id, &driver_id, 499, true, 0);
             return;
         }
 
@@ -173,8 +180,12 @@ fn stream_response(
             .await;
         let _ = forward.await;
 
-        let (finish_reason, usage) = match &outcome {
-            Ok(chat) => (chat.finish_reason.as_str(), chat.usage.map(usage_json)),
+        let (finish_reason, usage, tokens) = match &outcome {
+            Ok(chat) => (
+                chat.finish_reason.as_str(),
+                chat.usage.map(usage_json),
+                chat.usage.map(|usage| usage.total_tokens).unwrap_or(0),
+            ),
             Err(error) => {
                 let body = json!({
                     "error": {
@@ -187,7 +198,7 @@ fn stream_response(
                 let _ = sender.send(Ok(done()));
                 state
                     .metrics
-                    .finish(started, &public_id, &driver_id, error.status, true);
+                    .finish(started, &public_id, &driver_id, error.status, true, 0);
                 return;
             }
         };
@@ -204,7 +215,7 @@ fn stream_response(
         drop(sender);
         state
             .metrics
-            .finish(started, &public_id, &driver_id, 200, true);
+            .finish(started, &public_id, &driver_id, 200, true, tokens);
         let core = state.core().await;
         core.registry.mark_ready(&public_id).await;
     });

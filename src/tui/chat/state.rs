@@ -2,7 +2,7 @@
 
 use tokio::sync::mpsc;
 
-use crate::client::{ChatEvent, Client, ModelSummary, UsageSummary};
+use crate::client::{ChatEvent, Client, MetricsView, ModelSummary, UsageSummary};
 use crate::prompt::ChatMessage;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,6 +26,7 @@ pub struct Picker {
 
 pub enum AppEvent {
     Models(Result<Vec<ModelSummary>, String>),
+    Metrics(Result<MetricsView, String>),
     Notice(String),
     Error(String),
     Status(String),
@@ -43,6 +44,7 @@ pub struct State {
     pub model: String,
     pub models: Vec<ModelSummary>,
     pub loading_models: bool,
+    pub metrics: MetricsView,
     pub messages: Vec<Message>,
     pub input: String,
     pub cursor: usize,
@@ -81,6 +83,7 @@ impl State {
             model: String::new(),
             models: Vec::new(),
             loading_models: true,
+            metrics: MetricsView::default(),
             messages: Vec::new(),
             input: String::new(),
             cursor: 0,

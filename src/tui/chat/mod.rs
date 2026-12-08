@@ -1,9 +1,12 @@
 //! Interactive chat TUI. This is what bare `pontoon` launches.
 
+mod bubbles;
+mod charts;
 mod commands;
 mod events;
 mod format;
 mod input;
+mod picker;
 mod render;
 mod state;
 mod style;
@@ -54,6 +57,7 @@ pub async fn run() -> Result<()> {
     let client = Client::new(&host, port, api_key.clone())?;
     let (events_tx, events_rx) = mpsc::unbounded_channel();
     spawn_model_load(&client, &events_tx);
+    spawn_metrics_poll(&client, &events_tx);
 
     enable_raw_mode().context("could not enable raw mode")?;
     let mut out = stdout();
@@ -139,6 +143,26 @@ fn spawn_model_load(client: &Client, sender: &mpsc::UnboundedSender<AppEvent>) {
     });
 }
 
+fn spawn_metrics_poll(client: &Client, sender: &mpsc::UnboundedSender<AppEvent>) {
+    let client = client.clone();
+    let sender = sender.clone();
+    tokio::spawn(async move {
+        loop {
+            let event = match client.metrics().await {
+                Ok(metrics) => AppEvent::Metrics(Ok(metrics)),
+                Err(error) => AppEvent::Metrics(Err(error.to_string())),
+            };
+            if sender.send(event).is_err() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_secs(2)).await;
+            if sender.is_closed() {
+                break;
+            }
+        }
+    });
+}
+
 async fn submit(state: &mut State, text: String) {
     state.notice = None;
     state.commit_history(&text);
@@ -211,6 +235,11 @@ fn apply_event(state: &mut State, event: AppEvent) {
             state.loading_models = false;
             state.error(format!("could not load models: {error}"));
         }
+        AppEvent::Metrics(Ok(metrics)) => {
+            state.metrics = metrics;
+            state.daemon_running = true;
+        }
+        AppEvent::Metrics(Err(_)) => state.daemon_running = false,
         AppEvent::Notice(text) => state.notice = Some(text),
         AppEvent::Error(text) => state.error(text),
         AppEvent::Status(text) => state.system(text),

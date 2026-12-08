@@ -8,23 +8,32 @@ use crate::key;
 use super::format;
 use super::state::{AppEvent, Picker, State};
 
-pub const COMMANDS: &[&str] = &[
-    "/help",
-    "/status",
-    "/model",
-    "/models",
-    "/key",
-    "/config",
-    "/detect",
-    "/background",
-    "/start",
-    "/stop",
-    "/restart",
-    "/refresh",
-    "/clear",
-    "/quit",
-    "/exit",
+pub const COMMANDS: &[(&str, &str)] = &[
+    ("/help", "show commands and keys"),
+    ("/status", "daemon, key, models, traffic"),
+    ("/model", "pick a model"),
+    ("/models", "list discovered models"),
+    ("/key", "show the full local API key"),
+    ("/config", "endpoint, model, masked key"),
+    ("/detect", "re-detect drivers and models"),
+    ("/background", "keep the HTTP server running"),
+    ("/start", "start the background daemon"),
+    ("/stop", "stop the background daemon"),
+    ("/restart", "restart the daemon"),
+    ("/refresh", "rotate the API key"),
+    ("/clear", "clear the conversation"),
+    ("/quit", "leave the TUI"),
+    ("/exit", "leave the TUI"),
 ];
+
+pub fn palette(query: &str) -> Vec<(&'static str, &'static str)> {
+    let query = query.trim_start().to_lowercase();
+    COMMANDS
+        .iter()
+        .copied()
+        .filter(|(command, _)| command.starts_with(&query))
+        .collect()
+}
 
 /// Returns true when the TUI should close.
 pub async fn handle(state: &mut State, line: &str) -> bool {
@@ -97,6 +106,7 @@ fn model(state: &mut State, argument: &str) {
     }
 
     let needle = argument.trim();
+    let lower = needle.to_lowercase();
     let found = state
         .models
         .iter()
@@ -105,7 +115,7 @@ fn model(state: &mut State, argument: &str) {
             state
                 .models
                 .iter()
-                .find(|model| model.id.ends_with(&format!("/{needle}")))
+                .find(|model| model.id.to_lowercase().contains(&lower))
         })
         .map(|model| model.id.clone());
     match found {

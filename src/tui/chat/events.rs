@@ -150,7 +150,7 @@ fn complete_command(state: &mut State) {
     let prefix = trimmed.trim_end();
     let matches: Vec<&str> = commands::COMMANDS
         .iter()
-        .copied()
+        .map(|(command, _)| *command)
         .filter(|command| command.starts_with(prefix))
         .collect();
     if let Some(first) = matches.first() {

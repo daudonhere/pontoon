@@ -54,30 +54,41 @@ That is the whole command. On first run Pontoon:
 3. discovers every installed CLI and its models,
 4. opens the chat UI.
 
-The UI has a header with the endpoint, daemon state, and current model, a chat
-transcript, a multi-line message box, and a status line. Chat with a model to
-verify the API key and the driver end to end.
+The UI is split into three parts:
+
+- **header** — endpoint, masked key, total models, daemon status
+- **left** — live token-usage line chart, model-share donut, and a breakdown
+  with total requests, tokens, average latency, today's usage, and per-model
+  percentages
+- **right** — bubble chat transcript, a multi-line message box, and a command
+  palette that appears as soon as you type `/`
 
 ```
-┌────────────────────────────────────────────────────────────────────┐
-│pontoon ‿‿  local model bridge                                     │
-│endpoint http://127.0.0.1:8790/v1  daemon up  model pontoon/...    │
-└────────────────────────────────────────────────────────────────────┘
-┌ chat ──────────────────────────────────────────────────────────────┐
-│▌ you                                                               │
-│explain this error                                                  │
-│                                                                    │
-│▌ pontoon                                                           │
-│The trace shows an invalid model id …                               │
-└────────────────────────────────────────────────────────────────────┘
-┌ message ───────────────────────────────────────────────────────────┐
+╭────────────────────────────────────────────────────────────────────╮
+│endpoint : http://127.0.0.1:8790/v1    key : sk-pontoon-3…dce6      │
+│total models : 130    daemon : up                                   │
+╰────────────────────────────────────────────────────────────────────╯
+╭ usage · 12 req · 48.2k tok ──────────────╮╭ chat ──────────────────╮
+│                                     ⣀⠤⠒ ││· system                │
+│                              ⣀⠤⠒⠉     ││  connected …            │
+│                       ⣀⠤⠒⠉           ││                        │
+│                ⣀⠤⠒⠉                 ││                     you│
+│         ⣀⠤⠒⠉                       ││   explain this error   │
+╰──────────────────────────────────────────╯│ pontoon                │
+╭ model share ─╮╭ breakdown ───────────────╮│ The trace shows …      │
+│    ██████    ││total 12 req   tokens 48k │╰────────────────────────╯
+│  ███    ███  ││● oc/deepseek-v4   58.0%  │╭ commands ──────────────╮
+│  ███    ███  ││● kilo/auto        42.0%  ││/model  pick a model    │
+│    ██████    ││2026-12-08 12 req · 48k   ││/status daemon and key  │
+╰──────────────╯╰──────────────────────────╯╰────────────────────────╯
+╭ message ───────────────────────────────────────────────────────────╮
 │› ▌  type a message or /help                                        │
-└────────────────────────────────────────────────────────────────────┘
+╰────────────────────────────────────────────────────────────────────╯
 enter send   ctrl+j newline   /help commands   ctrl+c quit
 ```
 
 Keys: `Enter` send, `Ctrl+J` newline, `Up`/`Down` history, `PgUp`/`PgDn` scroll,
-`Ctrl+C` quit.
+`Ctrl+C` quit. Typing `/` opens the command palette; `Tab` completes it.
 
 ## Slash commands
 
@@ -208,6 +219,7 @@ The TUI is the default, but every operation is also scriptable:
 | POST   | `/v1/chat/completions` | Streaming and non-streaming            |
 | GET    | `/health`              | Unauthenticated health check           |
 | GET    | `/api/status`          | Snapshot used by the TUI               |
+| GET    | `/api/metrics`         | Live usage metrics for the charts      |
 | POST   | `/api/detect`          | Re-detect drivers and models           |
 | POST   | `/api/key/rotate`      | Rotate the key                         |
 
