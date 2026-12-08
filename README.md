@@ -87,27 +87,33 @@ enter send   ctrl+j newline   /help commands   ctrl+c quit
 ```
 
 Keys: `Enter` send, `Ctrl+J` newline, `Up`/`Down` history, `PgUp`/`PgDn` scroll,
-`Ctrl+C` quit. Typing `/` opens the command palette; `Tab` completes it.
+`Ctrl+Y` copy the last response, `Ctrl+C` quit. Typing `/` opens the command
+palette; `Tab` completes it.
+
+Copying uses `wl-copy`, `xclip`, `xsel`, `pbcopy`, or `clip` when available, and
+falls back to the terminal's OSC 52 clipboard sequence. `/copy key` copies the
+full API key, so treat the clipboard as a secret until you overwrite it.
 
 ## Slash commands
 
-| Command       | What it does                                          |
-| ------------- | ----------------------------------------------------- |
-| `/help`       | List every command and key binding                    |
-| `/status`     | Daemon pid, uptime, models, traffic, masked key       |
-| `/model`      | Open the model picker (type to filter, arrows, Enter) |
-| `/model <id>` | Switch directly to a model id                         |
-| `/models`     | List the discovered models                            |
-| `/key`        | Show the full local API key                           |
-| `/config`     | Endpoint, current model, daemon state, masked key     |
-| `/detect`     | Re-detect drivers and models                          |
-| `/background` | Keep the HTTP server running in the background        |
-| `/start`      | Start the background daemon                           |
-| `/stop`       | Stop the background daemon                            |
-| `/restart`    | Restart the daemon                                    |
-| `/refresh`    | Rotate the API key                                    |
-| `/clear`      | Clear the conversation                                |
-| `/quit`       | Leave the TUI                                         |
+| Command        | What it does                                          |
+| -------------- | ----------------------------------------------------- |
+| `/help`        | List every command and key binding                    |
+| `/status`      | Daemon pid, uptime, models, traffic, masked key       |
+| `/model`       | Open the model picker (type to filter, arrows, Enter) |
+| `/model <id>`  | Switch directly to a model id                         |
+| `/models`      | List the discovered models                            |
+| `/key`         | Show the full local API key                           |
+| `/copy [what]` | Copy the last response, `url`, `key`, or `model`      |
+| `/config`      | Endpoint, current model, daemon state, masked key     |
+| `/detect`      | Re-detect drivers and models                          |
+| `/background`  | Keep the HTTP server running in the background        |
+| `/start`       | Start the background daemon                           |
+| `/stop`        | Stop the background daemon                            |
+| `/restart`     | Restart the daemon                                    |
+| `/refresh`     | Rotate the API key                                    |
+| `/clear`       | Clear the conversation                                |
+| `/quit`        | Leave the TUI                                         |
 
 The daemon keeps running after the TUI exits so other clients stay connected.
 Use `pontoon stop` or `/stop` when you want it gone.

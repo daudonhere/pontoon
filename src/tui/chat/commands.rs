@@ -5,6 +5,7 @@ use serde_json::Value;
 use crate::cli::daemon;
 use crate::key;
 
+use super::copy;
 use super::format;
 use super::state::{AppEvent, Picker, State};
 
@@ -14,6 +15,7 @@ pub const COMMANDS: &[(&str, &str)] = &[
     ("/model", "pick a model"),
     ("/models", "list discovered models"),
     ("/key", "show the full local API key"),
+    ("/copy", "copy response, url, key, or model"),
     ("/config", "endpoint, model, masked key"),
     ("/detect", "re-detect drivers and models"),
     ("/background", "keep the HTTP server running"),
@@ -49,6 +51,7 @@ pub async fn handle(state: &mut State, line: &str) -> bool {
         "/model" => model(state, argument),
         "/models" => list_models(state),
         "/key" => show_key(state),
+        "/copy" => copy::run(state, argument),
         "/config" => show_config(state),
         "/detect" => spawn_detect(state),
         "/background" => background(state),
@@ -74,6 +77,7 @@ fn help(state: &mut State) {
          /model [id]          pick a model (no argument opens the picker)\n\
          /models              list discovered models\n\
          /key                 show the full local API key\n\
+         /copy [what]         copy response, url, key, or model\n\
          /config              endpoint, model, masked key\n\
          /detect              re-detect drivers and models\n\
          /background          keep the HTTP server running in the background\n\

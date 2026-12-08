@@ -3,6 +3,7 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::commands;
+use super::copy;
 use super::state::State;
 
 pub enum Action {
@@ -29,6 +30,10 @@ pub fn handle_key(state: &mut State, key: KeyEvent) -> Action {
         KeyCode::Char('u') if ctrl => {
             state.input.clear();
             state.cursor = 0;
+            Action::None
+        }
+        KeyCode::Char('y') if ctrl => {
+            copy::response(state);
             Action::None
         }
         KeyCode::Char('a') if ctrl => {

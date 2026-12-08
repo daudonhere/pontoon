@@ -3,6 +3,7 @@
 mod bubbles;
 mod charts;
 mod commands;
+mod copy;
 mod events;
 mod format;
 mod input;

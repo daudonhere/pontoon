@@ -181,6 +181,8 @@ fn draw_footer(frame: &mut Frame, area: Rect, state: &State) {
             Span::styled(" newline   ", Style::default().fg(DIM)),
             Span::styled("/help", Style::default().fg(ACCENT)),
             Span::styled(" commands   ", Style::default().fg(DIM)),
+            Span::styled("ctrl+y", Style::default().fg(ACCENT)),
+            Span::styled(" copy   ", Style::default().fg(DIM)),
             Span::styled("ctrl+c", Style::default().fg(ACCENT)),
             Span::styled(" quit", Style::default().fg(DIM)),
         ];
